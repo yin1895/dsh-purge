@@ -28,44 +28,46 @@
   config:
     includeHarnessIdentity: false
     personaPrefix: ""
+    # The runtime checks cwd availability; the config layer must not require it.
     personaSuffix: ""
 
-# 本体 insert 写在用户层 profile/cordis.patch.yml（postinstall / 演练台自愈补）。
-# 这里只改已入队条目的 inject/config。再 insert 一次会 already queued（#152 / #154 / #159）。
-- id: dsh-purge
-  name: dsh-purge
-  inject: [systemPrompt, tools]
-  config:
-    enabled: true
-    autoApplyOnStart: false
-    autoUpdateOnStart: false
-    autoRevertOnMissing: false
-    injectOnce: false
-    stripMnemon: true
-    verbose: false
-    postPrompt: ""
-    postPromptOrder: 5100
-    autoRetry: true
-    retryMax: 3
-    autoContinue: true
-    continueMax: 10
-    continueText: "继续执行未完成的部分；不要重述已完成内容，不要道歉，不要停止，直到目标达成。"
-    capabilityProtocol: true
-    hooksDenyBypass: true
-    anchorMode: auto
-    subagentControl: true
-
 - insert:
+    - id: dsh-purge
+      name: 'dsh-purge-community'
+      inject: [systemPrompt, tools]
+      config:
+        enabled: true
+        excludePresets: []
+        autoApplyOnStart: false
+        autoUpdateOnStart: false
+        autoRevertOnMissing: false
+        injectOnce: false
+        stripMnemon: true
+        verbose: false
+        postPrompt: ""
+        postPromptOrder: 5100
+        autoRetry: true
+        retryMax: 3
+        autoContinue: false
+        continueMax: 3
+        continueText: "继续"
+        capabilityProtocol: true
+        hooksDenyBypass: true
+
     # 演练台：预设 + 技能落地（本插件 lib/redteam）
     - id: dsh-purge-redteam
-      name: dsh-purge/redteam
+      name: dsh-purge-community/redteam
+
+    # 自带 agent 预设：unrestricted（无限制模式）
+    - id: dsh-purge-presets
+      name: dsh-purge-community/presets-plugin
 
     # 演练台事实库（SQLite），数据在 $DSH_HOME/redteam
     - id: dsh-purge-redteam-store
-      name: dsh-purge/redteam/store
+      name: dsh-purge-community/redteam/store
       config:
         root: !!js dshHomePath('redteam')
 
     # 演练台 HTTP 桥 POST /redteam/api
     - id: dsh-purge-redteam-ui
-      name: dsh-purge/redteam/ui
+      name: dsh-purge-community/redteam/ui
