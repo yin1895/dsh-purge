@@ -64,36 +64,41 @@ Harness 并不只是转发提示词：它在运行时还会重写提示词、审
 
 ## 安装
 
-**最省事的方式：把 GitHub 链接粘进客户端。** 一句话、不用命令行、不用装 git。
+一句话、不用命令行、不用装 git：把**归档直链**粘进客户端。
 
-### 方式一（推荐）：客户端里粘链接
+### 方式一（推荐）：客户端里粘归档直链
 
 1. 打开 dsh，点左侧栏的 **插件** 面板 → 右上 **添加插件** → **安装第三方插件**。
-2. 在「包名或地址」里粘这一行（完整 URL，别省掉 `https://`）：
+2. 在「包名或地址」里粘这一行（完整 URL，别省掉 `https://`，**末尾 `.tar.gz` 不能少**）：
 
    ```
-   https://github.com/yin1895/dsh-purge
+   https://github.com/yin1895/dsh-purge/archive/refs/heads/master.tar.gz
    ```
 
 3. 点**安装**。装完页面会提示重载/刷新插件；没提示就完全退出宿主再打开一次。
 4. 会话标题旁出现 **dsh-purge** → 打开「清洗」→ 点**应用** → 成功后宿主自动重启一次。
 5. 聊天里 `/purge status` 能打出 `DSH_HOME` 与补丁列表即完成。
 
-为什么这一行就够：dsh 的插件管理器接受 **npm 包名 / GitHub 仓库地址 / 本地目录** 三种输入，GitHub 地址走 pnpm 的 git 规格，而 pnpm 会把它换成 `https://codeload.github.com/yin1895/dsh-purge/tar.gz/<commit>` 的压缩包下载（**不需要本机装 git**）。装完管理器自己读包里的 `dsh.bundle.patch`，把 `dsh-purge` 写进 `dsh.profile.bundles` 并加载，`postinstall` 被 pnpm 拦掉也不影响。
+**为什么是这条 `.tar.gz` 直链，而不是仓库地址**：客户端对两种链接的处理完全不同。
 
-也可以填短写 `github:yin1895/dsh-purge`，效果一样；**不要**只填 `yin1895/dsh-purge`（少了协议头，会被当成包名而报「无法识别这个包名或地址」）。
+| 你填的 | 客户端怎么处理 | 代价 |
+|---|---|---|
+| `.../master.tar.gz`（推荐） | 判为**压缩包直链**，直接交给 pnpm 下载安装 | 不探测 GitHub、不走 git、不走 git-hosted 预处理 |
+| `https://github.com/yin1895/dsh-purge` 或 `github:yin1895/dsh-purge` | 判为 **git 仓库**，先用 `git ls-remote` 探测（5 秒超时），再让 pnpm 按 git-hosted 包处理 | 网络慢就报「连接 GitHub 超时」；git-hosted 预处理阶段可能踩 `ERR_PNPM_UNKNOWN`（见排障） |
+
+仓库地址也能装，国内网络下更容易卡在上面两个点上，所以推荐用 `.tar.gz` 直链。
 
 ### 方式二：命令行（有 `dsh` 或 pnpm 时）
 
 ```sh
 # dsh 在 PATH 里：桌面把 desktop 换成 web
-dsh plugin --profile desktop add https://github.com/yin1895/dsh-purge
+dsh plugin --profile desktop add https://github.com/yin1895/dsh-purge/archive/refs/heads/master.tar.gz
 ```
 
 ```sh
 # 只有 pnpm：进正在用的那个 profile，不要在仓库根执行
 cd "$DSH_HOME/profiles/desktop"        # Windows: cd "$env:USERPROFILE\.dsh\profiles\desktop"
-pnpm add github:yin1895/dsh-purge
+pnpm add https://github.com/yin1895/dsh-purge/archive/refs/heads/master.tar.gz
 ```
 
 pnpm 10/11/12 会提示 `Ignored build scripts` —— **可以忽略**，本插件的 `postinstall` 只是补写 `bundles` / `insert`，命令行走这条路时补一次即可：
@@ -106,16 +111,44 @@ dsh-purge --install-insert
 
 **完成标志：** `node_modules/dsh-purge/package.json` 存在且 `"version"` 为 `1.2.0-unrestricted`；该 profile 的 `dsh.profile.bundles` 里有 `"dsh-purge"`。
 
-### 方式三：手动放置（网络受限兜底）
+### 方式三：下载解压 → 填本地路径（最不容易被网络卡住）
 
-把仓库压缩包解到 `$DSH_HOME/plugins/dsh-purge`（目录名必须是 `dsh-purge`），然后在**对应 profile** 的 `package.json` 里加两处，再 `pnpm install`：
+浏览器下 `https://github.com/yin1895/dsh-purge/archive/refs/heads/master.tar.gz`（或 Code → Download ZIP），解压后把目录名改成 `dsh-purge`，然后把**该目录的绝对路径**粘进「包名或地址」。
 
-```jsonc
-{
-  "dependencies": { "dsh-purge": "file:../../plugins/dsh-purge" },
-  "dsh": { "profile": { "bundles": ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-web-app", "dsh-purge"] } }
-}
+完全不走网络与 git；代价是以后升级要手动换。
+
+### 排障
+
+**① `dsh: connection to github.com timed out after 5000ms`（客户端提示"无法访问 GitHub"/"连接 GitHub 超时"）**
+
+客户端在装 git 类地址前会跑一次 `git ls-remote`，默认只给 **5 秒**。国内网络经常超。
+
+- 换方式一的 `.tar.gz` 直链：这类地址不走探测。
+- 或用方式二命令行（不经过客户端的探测）。
+- 想继续用仓库地址：在 profile 的 `cordis.patch.yml` 里把探测时限调大（默认 5000ms）：
+
+```yaml
+- id: plugin-manager
+  name: "@deepseek-ai/dsh-plugin-manager"
+  config:
+    githubConnectionTimeoutMs: 20000
 ```
+
+**② `[ERR_PNPM_UNKNOWN] Failed to prepare git-hosted package ... UNKNOWN: unknown error, open '...\skills\redteam\unauth-exploit.md'`**
+
+这**不是下载失败**：包已经下完了，卡在 pnpm 对 git-hosted 包的「预处理」阶段——它会把解出来的文件再复制一份并准备构建，复制时打开某个文件失败。Windows 上常见原因是安全软件实时扫描把 `skills/redteam/` 下的文件锁住或直接隔离（这些文件名本身就容易被启发式命中），其次是文件/目录被其它进程占用。
+
+按顺序试：
+
+1. 换方式一的 `.tar.gz` 直链 —— 压缩包直链不走 git-hosted 预处理这一步。
+2. 换方式三（本地路径）—— 完全不经 pnpm 的临时目录复制。
+3. 把 pnpm 存储目录加入安全软件白名单（Windows 默认在 `%LOCALAPPDATA%\pnpm\store`、`%LOCALAPPDATA%\pnpm-cache`），然后重试。
+4. 关掉实时防护装完再开。
+5. 仍然失败：换个 profile（`--profile` 换个名字）重装，排除旧 `node_modules` 与 lock 的干扰。
+
+**③ `Ignored build scripts` / `ERR_PNPM_IGNORED_BUILDS`** —— 忽略即可，按方式二的 `ensure-profile-bundle.mjs` 补 `bundles`，客户端安装则由管理器自己写入。
+
+**④ 客户端报「无法识别这个包名或地址」** —— 十有八九是少了 `https://`，或只写了 `yin1895/dsh-purge`（会被当成包名）。
 
 ### 不要做的事
 
@@ -125,20 +158,21 @@ dsh-purge --install-insert
 
 ### 升级
 
-客户端里先卸载再按方式一装一次，或把 profile 依赖钉到 tag：
+客户端里**卸载 → 按方式一重装**（`master` 归档直链每次取的都是最新代码）。要钉死某个版本，把链接里的 `master` 换成 tag：
 
-```jsonc
-"dsh-purge": "https://codeload.github.com/yin1895/dsh-purge/tar.gz/refs/tags/v1.2.0-unrestricted"
+```
+https://github.com/yin1895/dsh-purge/archive/refs/tags/v1.2.0-unrestricted.tar.gz
 ```
 
 升级前先 `dsh-purge --revert` 还原，避免旧补丁留在宿主里。
 
-### 实测记录（v1.2.0-unrestricted · pnpm 10.33.0 · dsh 0.2.2-rc.5 / git 2.48.1 · Windows）
+### 实测记录（v1.2.0-unrestricted · Windows · dsh 0.2.2-rc.5）
 
 | 验证项 | 结果 |
 |---|---|
-| `pnpm add github:yin1895/dsh-purge` | ✅ 8.9 s 装完，解析为 `codeload.github.com/yin1895/dsh-purge/tar.gz/<sha>`，**不调用 git** |
-| `pnpm add https://github.com/yin1895/dsh-purge` | ✅ 同上（客户端输入框粘的就是这一条） |
+| 客户端自带 pnpm **11.28.5** + `.tar.gz` 归档直链 | ✅ 装完，`node_modules/dsh-purge` = `1.2.0-unrestricted` |
+| pnpm **10.33.0** + 同一直链 | ✅ 11.4 s 装完 |
+| `github:yin1895/dsh-purge`（git 规格） | ✅ 能装，但解析为 `codeload.github.com/.../tar.gz/<sha>` 并走 git-hosted 预处理 —— 见排障 ② |
 | 包内容 | ✅ `package.json` = `1.2.0-unrestricted`、`dsh.bundle.patch → ./cordis.patch.yml`、`client.js` 已随包提供 |
 | `cordis.patch.yml` | ✅ 可解析，8 个 insert 条目 |
 | `ensure-profile-bundle.mjs` | ✅ 实测写入 `dsh.profile.bundles` + profile 的 `cordis.patch.yml` 本体 insert，并放行 pnpm 构建 |
