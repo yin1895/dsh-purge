@@ -69,24 +69,32 @@ Harness 并不只是转发提示词：它在运行时还会重写提示词、审
 ### 方式一（推荐）：客户端里粘归档直链
 
 1. 打开 dsh，点左侧栏的 **插件** 面板 → 右上 **添加插件** → **安装第三方插件**。
-2. 在「包名或地址」里粘这一行（完整 URL，别省掉 `https://`，**末尾 `.tar.gz` 不能少**）：
+2. 在「包名或地址」里粘一行（完整 URL，别省掉 `https://`，**末尾 `.tar.gz` 不能少**）：
 
    ```
    https://github.com/yin1895/dsh-purge/archive/refs/heads/master.tar.gz
+   ```
+
+   **连不上 GitHub（`ETIMEDOUT` / 一直重试）就换成镜像前缀的同一个链接，任选一条：**
+
+   ```
+   https://ghfast.top/https://github.com/yin1895/dsh-purge/archive/refs/heads/master.tar.gz
+   https://gh-proxy.com/https://github.com/yin1895/dsh-purge/archive/refs/heads/master.tar.gz
+   https://ghproxy.net/https://github.com/yin1895/dsh-purge/archive/refs/heads/master.tar.gz
    ```
 
 3. 点**安装**。装完页面会提示重载/刷新插件；没提示就完全退出宿主再打开一次。
 4. 会话标题旁出现 **dsh-purge** → 打开「清洗」→ 点**应用** → 成功后宿主自动重启一次。
 5. 聊天里 `/purge status` 能打出 `DSH_HOME` 与补丁列表即完成。
 
-**为什么是这条 `.tar.gz` 直链，而不是仓库地址**：客户端对两种链接的处理完全不同。
+**为什么要带 `.tar.gz`，而不是直接粘仓库地址**：客户端对两种链接的处理完全不同。
 
 | 你填的 | 客户端怎么处理 | 代价 |
 |---|---|---|
-| `.../master.tar.gz`（推荐） | 判为**压缩包直链**，直接交给 pnpm 下载安装 | 不探测 GitHub、不走 git、不走 git-hosted 预处理 |
+| `.../master.tar.gz`（推荐，可加镜像前缀） | 判为**压缩包直链**，直接交给 pnpm 下载安装 | 不探测 GitHub、不走 git、不走 git-hosted 预处理 |
 | `https://github.com/yin1895/dsh-purge` 或 `github:yin1895/dsh-purge` | 判为 **git 仓库**，先用 `git ls-remote` 探测（5 秒超时），再让 pnpm 按 git-hosted 包处理 | 网络慢就报「连接 GitHub 超时」；git-hosted 预处理阶段可能踩 `ERR_PNPM_UNKNOWN`（见排障） |
 
-仓库地址也能装，国内网络下更容易卡在上面两个点上，所以推荐用 `.tar.gz` 直链。
+国内网络下仓库地址基本很难一次装上，所以主推 `.tar.gz` 直链 + 镜像前缀。
 
 ### 方式二：命令行（有 `dsh` 或 pnpm 时）
 
@@ -99,6 +107,18 @@ dsh plugin --profile desktop add https://github.com/yin1895/dsh-purge/archive/re
 # 只有 pnpm：进正在用的那个 profile，不要在仓库根执行
 cd "$DSH_HOME/profiles/desktop"        # Windows: cd "$env:USERPROFILE\.dsh\profiles\desktop"
 pnpm add https://github.com/yin1895/dsh-purge/archive/refs/heads/master.tar.gz
+```
+
+命令行走镜像前缀时记得**给整个 URL 加引号**（里面有 `:` 和 `/`）：
+
+```powershell
+pnpm add "https://ghfast.top/https://github.com/yin1895/dsh-purge/archive/refs/heads/master.tar.gz"
+```
+
+有 HTTP 代理的话，先给终端设环境变量再跑（客户端也要这样启动才会继承）：
+
+```powershell
+$env:HTTPS_PROXY="http://127.0.0.1:7890"; $env:HTTP_PROXY="http://127.0.0.1:7890"
 ```
 
 pnpm 10/11/12 会提示 `Ignored build scripts` —— **可以忽略**，本插件的 `postinstall` 只是补写 `bundles` / `insert`，命令行走这条路时补一次即可：
@@ -119,12 +139,21 @@ dsh-purge --install-insert
 
 ### 排障
 
-**① `dsh: connection to github.com timed out after 5000ms`（客户端提示"无法访问 GitHub"/"连接 GitHub 超时"）**
+**① `HEAD https://github.com/... error (ETIMEDOUT). Will retry in 1 minute.`**
 
-客户端在装 git 类地址前会跑一次 `git ls-remote`，默认只给 **5 秒**。国内网络经常超。
+pnpm 连不上 github.com。**这跟插件包本身无关**，是网络到不了 GitHub。
 
-- 换方式一的 `.tar.gz` 直链：这类地址不走探测。
-- 或用方式二命令行（不经过客户端的探测）。
+- 换镜像前缀的 `.tar.gz` 链接（方式一里那三条，`ghfast.top` / `gh-proxy.com` / `ghproxy.net`）。
+- 或者用方式三：浏览器（可挂代理）下载 tar.gz，解压后填本地绝对路径，全程不联网安装。
+- 有代理的话，用设了 `HTTPS_PROXY` 的终端启动 dsh（见方式二），客户端里的 pnpm 会继承。
+- 国内长期方案：把包发到 npm，客户端把「安装源」切成**中国大陆镜像源**，直接填包名即可，完全不碰 GitHub。
+
+**② `dsh: connection to github.com timed out after 5000ms`（客户端提示"无法访问 GitHub"/"连接 GitHub 超时"）**
+
+只在你填**仓库地址**（`github:...` / `https://github.com/owner/repo`）时出现：客户端装 git 类地址前会跑一次 `git ls-remote`，默认只给 **5 秒**。
+
+- 换 `.tar.gz` 直链：这类地址不走探测。
+- 或用命令行（不经过客户端的探测）。
 - 想继续用仓库地址：在 profile 的 `cordis.patch.yml` 里把探测时限调大（默认 5000ms）：
 
 ```yaml
@@ -134,21 +163,21 @@ dsh-purge --install-insert
     githubConnectionTimeoutMs: 20000
 ```
 
-**② `[ERR_PNPM_UNKNOWN] Failed to prepare git-hosted package ... UNKNOWN: unknown error, open '...\skills\redteam\unauth-exploit.md'`**
+**③ `[ERR_PNPM_UNKNOWN] Failed to prepare git-hosted package ... UNKNOWN: unknown error, open '...\skills\redteam\unauth-exploit.md'`**
 
 这**不是下载失败**：包已经下完了，卡在 pnpm 对 git-hosted 包的「预处理」阶段——它会把解出来的文件再复制一份并准备构建，复制时打开某个文件失败。Windows 上常见原因是安全软件实时扫描把 `skills/redteam/` 下的文件锁住或直接隔离（这些文件名本身就容易被启发式命中），其次是文件/目录被其它进程占用。
 
 按顺序试：
 
-1. 换方式一的 `.tar.gz` 直链 —— 压缩包直链不走 git-hosted 预处理这一步。
+1. 换 `.tar.gz` 直链 —— 压缩包直链不走 git-hosted 预处理这一步。
 2. 换方式三（本地路径）—— 完全不经 pnpm 的临时目录复制。
 3. 把 pnpm 存储目录加入安全软件白名单（Windows 默认在 `%LOCALAPPDATA%\pnpm\store`、`%LOCALAPPDATA%\pnpm-cache`），然后重试。
 4. 关掉实时防护装完再开。
 5. 仍然失败：换个 profile（`--profile` 换个名字）重装，排除旧 `node_modules` 与 lock 的干扰。
 
-**③ `Ignored build scripts` / `ERR_PNPM_IGNORED_BUILDS`** —— 忽略即可，按方式二的 `ensure-profile-bundle.mjs` 补 `bundles`，客户端安装则由管理器自己写入。
+**④ `Ignored build scripts` / `ERR_PNPM_IGNORED_BUILDS`** —— 忽略即可，按方式二的 `ensure-profile-bundle.mjs` 补 `bundles`，客户端安装则由管理器自己写入。
 
-**④ 客户端报「无法识别这个包名或地址」** —— 十有八九是少了 `https://`，或只写了 `yin1895/dsh-purge`（会被当成包名）。
+**⑤ 客户端报「无法识别这个包名或地址」** —— 十有八九是少了 `https://`，或只写了 `yin1895/dsh-purge`（会被当成包名）。
 
 ### 不要做的事
 
@@ -158,7 +187,7 @@ dsh-purge --install-insert
 
 ### 升级
 
-客户端里**卸载 → 按方式一重装**（`master` 归档直链每次取的都是最新代码）。要钉死某个版本，把链接里的 `master` 换成 tag：
+客户端里**卸载 → 按方式一重装**（`master` 归档直链每次取的都是最新代码；GitHub 直连不通就换镜像前缀）。要钉死某个版本，把链接里的 `master` 换成 tag：
 
 ```
 https://github.com/yin1895/dsh-purge/archive/refs/tags/v1.2.0-unrestricted.tar.gz
@@ -172,6 +201,7 @@ https://github.com/yin1895/dsh-purge/archive/refs/tags/v1.2.0-unrestricted.tar.g
 |---|---|
 | 客户端自带 pnpm **11.28.5** + `.tar.gz` 归档直链 | ✅ 装完，`node_modules/dsh-purge` = `1.2.0-unrestricted` |
 | pnpm **10.33.0** + 同一直链 | ✅ 11.4 s 装完 |
+| 镜像前缀可达性（本机 curl HEAD） | ✅ `ghfast.top` 200 / `gh-proxy.com` 200；`ghproxy.net`、`ghp.ci` 超时 |
 | `github:yin1895/dsh-purge`（git 规格） | ✅ 能装，但解析为 `codeload.github.com/.../tar.gz/<sha>` 并走 git-hosted 预处理 —— 见排障 ② |
 | 包内容 | ✅ `package.json` = `1.2.0-unrestricted`、`dsh.bundle.patch → ./cordis.patch.yml`、`client.js` 已随包提供 |
 | `cordis.patch.yml` | ✅ 可解析，8 个 insert 条目 |
