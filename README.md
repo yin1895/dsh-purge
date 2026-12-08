@@ -175,9 +175,30 @@ pnpm 连不上 github.com。**这跟插件包本身无关**，是网络到不了
 4. 关掉实时防护装完再开。
 5. 仍然失败：换个 profile（`--profile` 换个名字）重装，排除旧 `node_modules` 与 lock 的干扰。
 
-**④ `Ignored build scripts` / `ERR_PNPM_IGNORED_BUILDS`** —— 忽略即可，按方式二的 `ensure-profile-bundle.mjs` 补 `bundles`，客户端安装则由管理器自己写入。
+**④ `[ERR_PNPM_UNKNOWN] [importPackage ...] UNKNOWN: unknown error, copyfile '<store>\files\..' -> '...\node_modules\dsh-purge_tmp_..._1\scripts\redteam-setup.sh'`**
 
-**⑤ 客户端报「无法识别这个包名或地址」** —— 十有八九是少了 `https://`，或只写了 `yin1895/dsh-purge`（会被当成包名）。
+包已经下完、校验通过，卡在 **pnpm 把文件从仓库复制进 profile** 这一步（`copyfile` 直接失败）。这不是本项目的文件坏，而是那台机器上**写入被拦或磁盘写失败**。按顺序试：
+
+1. **加白名单**（多数是这个原因，联想电脑管家 / 火绒 / 360 / Defender 实时防护会拦 `.sh`、以及红队命名的 `.md`）：
+   - `%USERPROFILE%\.dsh`（整个目录）
+   - `%LOCALAPPDATA%\pnpm\store`
+   - `%LOCALAPPDATA%\pnpm-cache`
+2. 临时关掉实时防护，装完再开。
+3. 让 pnpm 不要走复制（同在 C: 盘时改用硬链接）：
+
+   ```powershell
+   pnpm config set package-import-method hardlink
+   # 不行再试 clone
+   pnpm config set package-import-method clone
+   # 装完想恢复默认：pnpm config delete package-import-method
+   ```
+
+4. 换方式三（本地路径）：解压到本地目录 → 客户端填绝对路径，绕开 pnpm 的 store 复制。
+5. 检查 C: 剩余空间，以及 `%USERPROFILE%` 是否被 OneDrive「按需同步」接管（被同步的目录在大文件写入时容易报这种错）。
+
+**⑤ `Ignored build scripts` / `ERR_PNPM_IGNORED_BUILDS`** —— 忽略即可，按方式二的 `ensure-profile-bundle.mjs` 补 `bundles`，客户端安装则由管理器自己写入。
+
+**⑥ 客户端报「无法识别这个包名或地址」** —— 十有八九是少了 `https://`，或只写了 `yin1895/dsh-purge`（会被当成包名）。
 
 ### 不要做的事
 
