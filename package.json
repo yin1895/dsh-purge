@@ -31,10 +31,8 @@
     "cordis.patch.yml",
     "screenshots.json",
     "README.md",
-    "README.zh-CN.md",
     "LICENSE",
     "NOTICE",
-    "README.ja.md",
     "DERIVATION.md"
   ],
   "scripts": {

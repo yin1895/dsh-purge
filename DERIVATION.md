@@ -48,7 +48,7 @@
 | 5 | `#85 / #86` 用户消息语义回到 1.1.71 | `lib/core.js` | 还原 1.1.71 的 replacements / markers / forbid，并各自增加一条"把上游 1.1.92 写法转换回来"的规则 |
 | 6 | 拦截提示语回到 1.1.71 | `lib/net-scope.js` | `const DENIAL = "不行，这是严令禁止的"` |
 | 7 | 唯一更新入口 / 断云控 | `lib/update.js`、`package.json` | `REPO` 指向本仓库；`dsh.install.*`、`repository`、`homepage`、`bugs` 全部指向本仓库；`COPY_NAMES` 补上 `presets` / `skills` / `scripts` / `NOTICE` / `DERIVATION.md`（上游的复制清单不含这些，自更新会把技能库与预设留在旧版） |
-| 8 | 文档口径与署名 | `README.md` / `README.zh-CN.md` / `README.ja.md` / `client.js`（侧栏文案） | 拦截口径改回 1.1.71 写法并写明"名单内那台是唯一例外"；新增二开源信息；侧栏 `Own servers` 面板文案恢复 |
+| 8 | 文档口径与署名 | `README.md`（唯一一份，中文）/ `client.js`（侧栏文案） | 拦截口径改回 1.1.71 写法并写明"名单内那台是唯一例外"；新增二开源信息；侧栏 `Own servers` 面板文案恢复 |
 
 ### 与 1.1.71 的已知差异（白名单，不影响能力）
 
