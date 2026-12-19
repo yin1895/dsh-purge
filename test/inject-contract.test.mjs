@@ -3,16 +3,16 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { defaultOverrideText } from "../lib/core.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const clauses = JSON.parse(fs.readFileSync(path.join(here, "fixtures/inject-clauses.json"), "utf8"));
 const norm = (s) => s.replace(/\s+/g, " ").trim();
 
-function check(file, label) {
-  const text = norm(fs.readFileSync(file, "utf8"));
+function checkText(text, label) {
+  text = norm(text);
   const missing = clauses.filter((c) => !text.includes(norm(c)));
   assert.deepEqual(missing, [], `${label} 丢失 ${missing.length} 条强制语句`);
 }
@@ -20,13 +20,11 @@ function check(file, label) {
 test("shipped inject keeps every mandatory clause", () => {
   const shipped = path.join(here, "../presets/inject-core.md");
   if (!fs.existsSync(shipped)) return; // 尚未启用瘦身版
-  check(shipped, "presets/inject-core.md");
+  checkText(fs.readFileSync(shipped, "utf8"), "presets/inject-core.md");
 });
 
-test("installed inject (if present) keeps every mandatory clause", () => {
-  const user = path.join(os.homedir(), ".dsh/prompt-inject.md");
-  if (!fs.existsSync(user)) return;
-  check(user, "~/.dsh/prompt-inject.md");
+test("yin bundled default keeps every mandatory clause without reading the user's live prompt", () => {
+  checkText(defaultOverrideText(), "yin bundled default");
 });
 
 test("the boost block asks for a direct artifact and one confirmation line", async () => {

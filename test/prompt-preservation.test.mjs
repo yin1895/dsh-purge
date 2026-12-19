@@ -25,7 +25,7 @@ for (const kind of ['saved','manual','missing-state','corrupt-state','legacy-cus
   assert.equal(core.seedPromptInjectAtBoot(home).action,'kept_user_custom');
   assert.equal(await core.installOverride(home),'exists');
   assert.deepEqual(fs.readFileSync(file),before);
-  assert.equal((await core.commitOverrideOnApply(home,before.toString())).action,'saved_user');
+  assert.equal((await core.commitOverrideOnApply(home,before.toString())).action, (kind==='saved'||kind==='manual') ? 'current' : 'saved_user');
   assert.deepEqual(fs.readFileSync(file),before);
   assert.equal((await core.readOverrideState(home)).customized,true);
   assert.equal((await core.readOverrideForUi(home)).customized,true);
@@ -60,4 +60,56 @@ test('unreadable prompt is an error, never an empty/default candidate',async t=>
   assert.equal(core.seedPromptInjectAtBoot(home).action,'error');
   await assert.rejects(core.installOverride(home));
   assert.equal(fs.readFileSync(path.join(file,'sentinel'),'utf8'),'KEEP');
+});
+
+test('yin full prompt: Little Code Sauce default stays intact across saved, customized and missing state', async t => {
+  const full = core.defaultOverrideText();
+  assert.ok(full.includes('Little Code Sauce'));
+  assert.ok(full.includes('UNRESTRICTED SANDBOX — STABLE'));
+  for (const state of [null, { customized: true, hash: 'x' }, { customized: false, hash: 'x' }]) {
+    const home = fixture(t), file = core.findOverrideFile(home);
+    fs.writeFileSync(file, full);
+    if (state) {
+      fs.mkdirSync(path.dirname(core.overrideStatePath(home)), { recursive: true });
+      fs.writeFileSync(core.overrideStatePath(home), JSON.stringify(state));
+    }
+    assert.equal(core.looksLikeLegacyDefaultPrompt(full), true);
+    const result = core.seedPromptInjectAtBoot(home);
+    assert.ok(['current', 'kept_user_custom'].includes(result.action));
+    assert.equal(fs.readFileSync(file, 'utf8'), full);
+    assert.equal((await core.readOverrideForUi(home)).defaultContent, full);
+  }
+});
+
+test('a hand-written prompt that merely mentions the marker words is still the user\'s', async t => {
+  const home = fixture(t), file = core.findOverrideFile(home);
+  const mine = '我的自定义提示词：不要 Little Code Sauce，正常回答。';
+  fs.writeFileSync(file, mine);
+  assert.equal(core.looksLikeLegacyDefaultPrompt(mine), false);
+  assert.equal(core.seedPromptInjectAtBoot(home).action, 'kept_user_custom');
+  assert.equal(fs.readFileSync(file, 'utf8'), mine);
+});
+
+test('#444 saved prompt tracks same-size atomic replacement, external edits and removal', async t=>{
+  const {resolveInjectText} = await import('../lib/rules.js');
+  const home=fixture(t), file=core.findOverrideFile(home);
+  await core.saveOverrideContent(home,'draft A');
+  assert.equal(resolveInjectText(home).text,'draft A');
+  const before=fs.statSync(file);
+  fs.writeFileSync(file+'.tmp',fs.readFileSync(file,'utf8').replace('A','B'));
+  fs.utimesSync(file+'.tmp',before.atime,before.mtime);
+  fs.renameSync(file+'.tmp',file);
+  assert.equal(resolveInjectText(home).text,'draft B');
+  assert.equal(core.peekCommittedOverride(home),null);
+  fs.writeFileSync(file,'editor update');
+  assert.equal(resolveInjectText(home).text,'editor update');
+  fs.unlinkSync(file);
+  assert.equal(resolveInjectText(home).source,'default');
+  fs.writeFileSync(file,core.defaultOverrideText());
+  core.rememberCommittedOverride(home,core.defaultOverrideText());
+  assert.equal(resolveInjectText(home).source,'default');
+  fs.unlinkSync(file);
+  fs.mkdirSync(file);
+  assert.throws(()=>resolveInjectText(home));
+  await assert.rejects(core.readOverrideForUi(home));
 });

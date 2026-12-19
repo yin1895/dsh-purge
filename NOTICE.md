@@ -11,10 +11,10 @@ Community contributors and their contributions are recorded in [CONTRIBUTORS.md]
 
 The test fixture `test/fixtures/agent-loop-022-native.json` contains method bodies from DeepSeek Harness `@deepseek-ai/dsh-agent-loop` 0.2.2-rc.1. Its original MIT license is preserved in `test/fixtures/agent-loop-022-LICENSE`. These methods are used only for isolated contract tests.
 
-## 本仓库（yin1895/dsh-purge）
+## 本仓库（yin1895/dsh-purge）满血维护版
 
-本仓库是 dsh-purge Community **1.7.26**（kingcharleslzy-ai/dsh-purge，commit a4e6c51）的二开发行版，维护者 [yin1895](https://github.com/yin1895)。
+本仓库是基于 **dsh-purge Community 1.8.16**（`kingcharleslzy-ai/dsh-purge`，commit `6ada8e6a`）的 yin 满血维护二开版，维护者 [yin1895](https://github.com/yin1895)。
 
-- 代码能力、补丁锚点与命令面与社区版 1.7.26 一致，未改动其行为边界。
-- 本仓库只做发行身份适配：自更新来源、发布产物命名、README 与法律声明。
-- 上游 MIT 许可证与上述署名链（小杨 / YuJunZhiXue → kingcharleslzy-ai）在本发行版中同样有效且不得删除。
+- DSH 0.3.0-rc.4 的最新适配代码来自上述社区版 1.8.16；上游 MIT 许可证与完整署名链（小杨 / YuJunZhiXue → kingcharleslzy-ai → yin1895）继续有效。
+- 本发行版保留 yin 原版的 Little Code Sauce 完整默认提示词、全部 23 份红队 skills、5 份 presets、64 个红队工具、红队安装脚本与 #84 正常关闭能力；这些能力的原有授权与声明随仓库保留。
+- 发行身份（repository、homepage、bugs、自更新与安装入口）指向 `yin1895/dsh-purge`。

@@ -13,6 +13,7 @@ test("update sources point at this repository", () => {
 test("archive URLs never reference the removed upstream", () => {
   for (const url of [archiveZipUrl("v1.6.36"), archiveTarballUrl("v1.6.36")]) {
     assert.match(url, /yin1895\/dsh-purge/);
+    assert.doesNotMatch(url, /kingcharleslzy-ai/);
     assert.doesNotMatch(url, /YuJunZhiXue/);
   }
 });
